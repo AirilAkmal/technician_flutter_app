@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "789720572386",
+    "project_id": "techniciandataapp",
+    "storage_bucket": "techniciandataapp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:789720572386:android:9f6f78dde2f45616d7d9bb",
+        "android_client_info": {
+          "package_name": "com.example.technician_flutter_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCN-RmEfhj6dlyZGULnCu12vZ5SIv951zk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:789720572386:android:f898ecc61cfa1e18d7d9bb",
+        "android_client_info": {
+          "package_name": "com.example.techniciandataapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCN-RmEfhj6dlyZGULnCu12vZ5SIv951zk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
