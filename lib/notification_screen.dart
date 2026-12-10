@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key});
+  final String userName; // ADDED: To track who is reading
+  const NotificationsScreen({super.key, required this.userName});
 
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
@@ -17,6 +19,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void initState() {
     super.initState();
     _fetchUpcomingReminders();
+    _markAsRead(); // ADDED: Mark as read for this specific user
+  }
+
+  // ADDED: Save the read date specific to the user
+  Future<void> _markAsRead() async {
+    final prefs = await SharedPreferences.getInstance();
+    final today = DateTime.now().toString().split(' ')[0];
+    await prefs.setString('last_read_date_${widget.userName}', today);
   }
 
   Future<void> _fetchUpcomingReminders() async {
@@ -42,7 +52,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               reminders.add({
                 'location': data['location'] ?? 'Unknown Location',
                 'ownerName': data['ownerName'] ?? 'Unknown Owner',
-                'type': 'End Date', // Mark it as End Date
+                'type': 'End Date',
                 'date': endDateStr,
               });
             }
@@ -62,7 +72,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               reminders.add({
                 'location': data['location'] ?? 'Unknown Location',
                 'ownerName': data['ownerName'] ?? 'Unknown Owner',
-                'type': 'PM ${i + 1}', // Mark it as PM
+                'type': 'PM ${i + 1}',
                 'date': pmDates[i],
               });
             }
@@ -122,7 +132,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 child: Icon(Icons.warning_amber_rounded, color: Colors.orange),
               ),
               title: Text(
-                'PM ${reminder['type']} Tomorrow!',
+                '${reminder['type']} Tomorrow!', // Shows "End Date Tomorrow!" or "PM X Tomorrow!"
                 style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red),
               ),
               subtitle: Column(

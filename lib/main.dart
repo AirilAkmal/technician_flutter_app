@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_auth/firebase_auth.dart'; // Make sure this is here!
-import 'package:cloud_firestore/cloud_firestore.dart'; // Make sure this is here!
-import 'package:intl/intl.dart'; // Make sure this is here!
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'add_record_screen.dart';
 import 'history_screen.dart';
 import 'notification_screen.dart';
@@ -32,6 +33,9 @@ class MyApp extends StatelessWidget {
   }
 }
 
+// ==========================================
+// 1. LOGIN SCREEN
+// ==========================================
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -189,6 +193,18 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _checkNotifications() async {
     try {
+      // Check if THIS SPECIFIC USER already read the notifications today
+      final prefs = await SharedPreferences.getInstance();
+      final lastRead = prefs.getString('last_read_date_${widget.userName}');
+      final today = DateTime.now().toString().split(' ')[0];
+
+      if (lastRead == today) {
+        if (mounted) {
+          setState(() => _notificationCount = 0);
+        }
+        return;
+      }
+
       final now = DateTime.now();
       final tomorrow = now.add(const Duration(days: 1));
       final tomorrowDate = DateTime(tomorrow.year, tomorrow.month, tomorrow.day);
@@ -199,7 +215,6 @@ class _HomeScreenState extends State<HomeScreen> {
       for (var doc in snapshot.docs) {
         var data = doc.data();
 
-        // 1. Check End Date
         String endDateStr = data['endDate'] ?? '';
         if (endDateStr.isNotEmpty) {
           try {
@@ -211,7 +226,6 @@ class _HomeScreenState extends State<HomeScreen> {
           } catch (e) {}
         }
 
-        // 2. Check PM Dates
         List<dynamic> pmDates = data['pmDates'] ?? [];
         for (var dateStr in pmDates) {
           try {
@@ -220,9 +234,7 @@ class _HomeScreenState extends State<HomeScreen> {
             if (pmDateOnly.isAtSameMomentAs(tomorrowDate)) {
               count++;
             }
-          } catch (e) {
-            // Ignore parse errors
-          }
+          } catch (e) {}
         }
       }
       if (mounted) {
@@ -236,14 +248,13 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF1E3A8A), // Deep Blue
+      backgroundColor: const Color(0xFF1E3A8A),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top Bar
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -253,16 +264,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   Row(
                     children: [
-                      // NOTIFICATION BELL WITH BADGE
                       Stack(
                         children: [
                           IconButton(
                             icon: const Icon(Icons.notifications, color: Colors.white),
                             onPressed: () {
-                              // Navigate to Notifications Screen and refresh count when returning
                               Navigator.push(
                                 context,
-                                MaterialPageRoute(builder: (context) => const NotificationsScreen()),
+                                MaterialPageRoute(
+                                  builder: (context) => NotificationsScreen(userName: widget.userName),
+                                ),
                               ).then((_) => _checkNotifications());
                             },
                           ),
@@ -310,29 +321,24 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
               const SizedBox(height: 32),
-
-              // Welcome Text
               const Text('Welcome back,', style: TextStyle(color: Colors.grey, fontSize: 16)),
               Text(
                 widget.userName,
                 style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
               ),
-
               const Spacer(),
-
-              // Add New Record Button
               InkWell(
                 onTap: () {
                   Navigator.push(
                     context,
                     MaterialPageRoute(builder: (context) => AddRecordScreen(enteredBy: widget.userName)),
-                  ).then((_) => _checkNotifications()); // Refresh count when returning
+                  ).then((_) => _checkNotifications());
                 },
                 child: Container(
                   width: double.infinity,
                   height: 100,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF10B981), // Green
+                    color: const Color(0xFF10B981),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   padding: const EdgeInsets.all(24),
@@ -345,16 +351,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-
               const SizedBox(height: 16),
-
-              // View History Button
               InkWell(
                 onTap: () {
                   Navigator.push(
                     context,
                     MaterialPageRoute(builder: (context) => const HistoryScreen()),
-                  ).then((_) => _checkNotifications()); // Refresh count when returning
+                  ).then((_) => _checkNotifications());
                 },
                 child: Container(
                   width: double.infinity,
@@ -373,7 +376,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-
               const Spacer(),
             ],
           ),

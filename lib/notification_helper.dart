@@ -49,7 +49,7 @@ class NotificationHelper {
   }) async {
     // FORCED TO 16:30 (4:30 PM) ON THE SCHEDULED DATE
     final scheduledTime = tz.TZDateTime(
-        tz.local, scheduledDate.year, scheduledDate.month, scheduledDate.day, 16, 30);
+        tz.local, scheduledDate.year, scheduledDate.month, scheduledDate.day, 10, 30);
 
     // If the time is in the past, don't schedule it
     if (scheduledTime.isBefore(tz.TZDateTime.now(tz.local))) {
