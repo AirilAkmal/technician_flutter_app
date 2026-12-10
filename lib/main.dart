@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_auth/firebase_auth.dart'; // Make sure this is here!
+import 'package:cloud_firestore/cloud_firestore.dart'; // Make sure this is here!
+import 'package:intl/intl.dart'; // Make sure this is here!
 import 'add_record_screen.dart';
 import 'history_screen.dart';
+import 'notification_screen.dart';
+import 'notification_helper.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
+  await NotificationHelper.initialize();
   runApp(const MyApp());
 }
 
@@ -27,9 +32,6 @@ class MyApp extends StatelessWidget {
   }
 }
 
-// ==========================================
-// 1. LOGIN SCREEN
-// ==========================================
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -61,7 +63,6 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
       if (mounted) {
-        // Navigate to Home Screen and pass the Name
         String name = _nameController.text.trim();
         if (name.isEmpty) name = "Admin";
 
@@ -169,9 +170,68 @@ class _LoginScreenState extends State<LoginScreen> {
 // ==========================================
 // 2. HOME SCREEN
 // ==========================================
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   final String userName;
   const HomeScreen({super.key, required this.userName});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  int _notificationCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkNotifications();
+  }
+
+  Future<void> _checkNotifications() async {
+    try {
+      final now = DateTime.now();
+      final tomorrow = now.add(const Duration(days: 1));
+      final tomorrowDate = DateTime(tomorrow.year, tomorrow.month, tomorrow.day);
+
+      final snapshot = await FirebaseFirestore.instance.collection('records').get();
+      int count = 0;
+
+      for (var doc in snapshot.docs) {
+        var data = doc.data();
+
+        // 1. Check End Date
+        String endDateStr = data['endDate'] ?? '';
+        if (endDateStr.isNotEmpty) {
+          try {
+            DateTime endDate = DateFormat('dd/MM/yyyy').parse(endDateStr);
+            DateTime endDateOnly = DateTime(endDate.year, endDate.month, endDate.day);
+            if (endDateOnly.isAtSameMomentAs(tomorrowDate)) {
+              count++;
+            }
+          } catch (e) {}
+        }
+
+        // 2. Check PM Dates
+        List<dynamic> pmDates = data['pmDates'] ?? [];
+        for (var dateStr in pmDates) {
+          try {
+            DateTime pmDate = DateFormat('dd/MM/yyyy').parse(dateStr);
+            DateTime pmDateOnly = DateTime(pmDate.year, pmDate.month, pmDate.day);
+            if (pmDateOnly.isAtSameMomentAs(tomorrowDate)) {
+              count++;
+            }
+          } catch (e) {
+            // Ignore parse errors
+          }
+        }
+      }
+      if (mounted) {
+        setState(() => _notificationCount = count);
+      }
+    } catch (e) {
+      print("Error checking notifications: $e");
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -193,9 +253,45 @@ class HomeScreen extends StatelessWidget {
                   ),
                   Row(
                     children: [
-                      IconButton(
-                        icon: const Icon(Icons.notifications, color: Colors.white),
-                        onPressed: () {},
+                      // NOTIFICATION BELL WITH BADGE
+                      Stack(
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.notifications, color: Colors.white),
+                            onPressed: () {
+                              // Navigate to Notifications Screen and refresh count when returning
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (context) => const NotificationsScreen()),
+                              ).then((_) => _checkNotifications());
+                            },
+                          ),
+                          if (_notificationCount > 0)
+                            Positioned(
+                              right: 8,
+                              top: 8,
+                              child: Container(
+                                padding: const EdgeInsets.all(2),
+                                decoration: BoxDecoration(
+                                  color: Colors.red,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                constraints: const BoxConstraints(
+                                  minWidth: 16,
+                                  minHeight: 16,
+                                ),
+                                child: Text(
+                                  '$_notificationCount',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                       IconButton(
                         icon: const Icon(Icons.exit_to_app, color: Colors.white),
@@ -218,7 +314,7 @@ class HomeScreen extends StatelessWidget {
               // Welcome Text
               const Text('Welcome back,', style: TextStyle(color: Colors.grey, fontSize: 16)),
               Text(
-                userName,
+                widget.userName,
                 style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
               ),
 
@@ -229,8 +325,8 @@ class HomeScreen extends StatelessWidget {
                 onTap: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (context) => AddRecordScreen(enteredBy: userName)),
-                  );
+                    MaterialPageRoute(builder: (context) => AddRecordScreen(enteredBy: widget.userName)),
+                  ).then((_) => _checkNotifications()); // Refresh count when returning
                 },
                 child: Container(
                   width: double.infinity,
@@ -258,7 +354,7 @@ class HomeScreen extends StatelessWidget {
                   Navigator.push(
                     context,
                     MaterialPageRoute(builder: (context) => const HistoryScreen()),
-                  );
+                  ).then((_) => _checkNotifications()); // Refresh count when returning
                 },
                 child: Container(
                   width: double.infinity,
@@ -273,11 +369,11 @@ class HomeScreen extends StatelessWidget {
                     children: [
                       Text('View History', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF1F2937))),
                       Icon(Icons.arrow_forward, color: Color(0xFF1F2937)),
-
                     ],
                   ),
                 ),
               ),
+
               const Spacer(),
             ],
           ),

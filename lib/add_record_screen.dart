@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'notification_helper.dart';
 
 class AddRecordScreen extends StatefulWidget {
   final String enteredBy;
@@ -48,7 +49,6 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
 
     DateTime tempDate = pm1;
     for (int i = 2; i <= 20; i++) {
-      // Add 6 months
       tempDate = DateTime(tempDate.year, tempDate.month + 6, tempDate.day);
       dates.add(_dateFormat.format(tempDate));
     }
@@ -58,7 +58,7 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
     });
   }
 
-  // Save to Firestore
+  // Save to Firestore AND Schedule Notifications (End Date + PM 2 to PM 20)
   Future<void> _saveRecord() async {
     if (_startDate == null || _endDate == null || _pm1Date == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please select all dates')));
@@ -68,6 +68,7 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
     setState(() => _isLoading = true);
 
     try {
+      // 1. Save to Firebase
       await FirebaseFirestore.instance.collection('records').add({
         'location': _locationController.text.trim(),
         'systemName': _systemController.text.trim(),
@@ -79,9 +80,48 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
         'timestamp': FieldValue.serverTimestamp(),
       });
 
+      final now = DateTime.now();
+
+      // 2. Schedule Notification for End Date
+      try {
+        DateTime endDate = _dateFormat.parse(_dateFormat.format(_endDate!));
+        DateTime reminderDate = endDate.subtract(const Duration(days: 1)); // 1 day before
+
+        if (reminderDate.isAfter(now)) {
+          await NotificationHelper.scheduleReminder(
+            id: DateTime.now().millisecondsSinceEpoch.remainder(100000), // Unique ID
+            title: 'End Date Reminder: ${_locationController.text}',
+            body: 'The End Date is tomorrow (${_dateFormat.format(_endDate!)}). Please check!',
+            scheduledDate: reminderDate,
+          );
+        }
+      } catch (e) {
+        print("Error scheduling End Date notification: $e");
+      }
+
+      // 3. Schedule Notifications for PM 2 to PM 20
+      for (int i = 1; i < _pmDates.length; i++) {
+        try {
+          DateTime pmDate = _dateFormat.parse(_pmDates[i]);
+          DateTime reminderDate = pmDate.subtract(const Duration(days: 1)); // 1 day before
+
+          if (reminderDate.isAfter(now)) {
+            await NotificationHelper.scheduleReminder(
+              id: DateTime.now().millisecondsSinceEpoch.remainder(100000) + i,
+              title: 'PM Reminder: ${_locationController.text}',
+              body: 'PM ${i + 1} is scheduled for tomorrow (${_pmDates[i]}). Please prepare!',
+              scheduledDate: reminderDate,
+            );
+          }
+        } catch (e) {
+          print("Error scheduling notification for PM ${i + 1}: $e");
+        }
+      }
+
+      // 4. Show success message and go back
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Record Saved Successfully!')));
-        Navigator.pop(context); // Go back to Home Screen
+        Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
@@ -260,6 +300,7 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
           ),
           const SizedBox(height: 32),
 
+          // Submit Button
           SizedBox(
             height: 55,
             child: ElevatedButton(
